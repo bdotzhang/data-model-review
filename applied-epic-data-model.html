@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Applied Epic API Data Model</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #334155;
+    --border: #475569;
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --accent: #3b82f6;
+    --green: #22c55e;
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --purple: #a855f7;
+    --cyan: #06b6d4;
+    --pink: #ec4899;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+
+  .header { background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%); border-bottom: 1px solid var(--border); padding: 24px 32px; }
+  .header h1 { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+  .header p { color: var(--text-dim); font-size: 14px; }
+
+  .legend-bar { display: flex; gap: 20px; padding: 12px 32px; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; align-items: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-badge { padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; }
+
+  .tabs { display: flex; gap: 0; padding: 0 32px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .tab { padding: 10px 20px; font-size: 13px; font-weight: 500; color: var(--text-dim); cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .content { padding: 24px 32px; max-width: 1600px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ---- Entity Relationship Diagram View ---- */
+  .erd-container { position: relative; }
+  .domain-group { margin-bottom: 32px; }
+  .domain-label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--text-dim); margin-bottom: 12px; padding-left: 4px; }
+  .entity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+
+  .entity-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: transform .15s, box-shadow .15s; }
+  .entity-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+  .entity-card-header { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .entity-name { font-size: 14px; font-weight: 700; }
+  .entity-api { font-size: 10px; color: var(--text-dim); background: var(--surface2); padding: 2px 6px; border-radius: 3px; }
+  .ops-badges { display: flex; gap: 4px; padding: 6px 14px; border-bottom: 1px solid rgba(71,85,105,.4); }
+  .op-badge { font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 3px; text-transform: uppercase; }
+  .op-get { background: rgba(34,197,94,.15); color: var(--green); }
+  .op-post { background: rgba(59,130,246,.15); color: var(--accent); }
+  .op-put { background: rgba(245,158,11,.15); color: var(--orange); }
+  .op-patch { background: rgba(168,85,247,.15); color: var(--purple); }
+  .op-delete { background: rgba(239,68,68,.15); color: var(--red); }
+  .entity-fields { padding: 8px 14px; }
+  .field-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 11px; border-bottom: 1px solid rgba(71,85,105,.2); }
+  .field-row:last-child { border-bottom: none; }
+  .field-name { color: var(--text); font-family: 'SF Mono', 'Fira Code', monospace; }
+  .field-name .fk { color: var(--cyan); font-style: italic; }
+  .field-type { color: var(--text-dim); font-size: 10px; }
+  .field-pk { color: var(--orange); font-weight: 700; }
+
+  .relations-section { margin-top: 8px; padding: 8px 14px; background: rgba(6,182,212,.04); border-top: 1px solid rgba(6,182,212,.15); }
+  .rel-label { font-size: 10px; font-weight: 600; color: var(--cyan); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .5px; }
+  .rel-item { font-size: 11px; color: var(--text-dim); padding: 2px 0; }
+  .rel-item span { color: var(--cyan); }
+
+  /* ---- Table View ---- */
+  .table-wrapper { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { background: var(--surface2); padding: 10px 12px; text-align: left; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--text-dim); position: sticky; top: 0; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody tr:hover { background: rgba(59,130,246,.05); }
+  .check { color: var(--green); font-weight: 700; }
+  .cross { color: var(--surface2); }
+
+  /* ---- Mermaid text view ---- */
+  .mermaid-view { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 24px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-x: auto; color: var(--text-dim); max-height: 80vh; overflow-y: auto; }
+
+  /* ---- Stats bar ---- */
+  .stats { display: flex; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; min-width: 150px; }
+  .stat-val { font-size: 28px; font-weight: 700; }
+  .stat-label { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+  /* colors for domain borders */
+  .domain-core .entity-card { border-left: 3px solid var(--accent); }
+  .domain-crm .entity-card { border-left: 3px solid var(--green); }
+  .domain-policy .entity-card { border-left: 3px solid var(--orange); }
+  .domain-attachments .entity-card { border-left: 3px solid var(--purple); }
+  .domain-workflow .entity-card { border-left: 3px solid var(--pink); }
+  .domain-submissions .entity-card { border-left: 3px solid var(--cyan); }
+  .domain-payments .entity-card { border-left: 3px solid var(--red); }
+  .domain-system .entity-card { border-left: 3px solid var(--text-dim); }
+
+  .notes-section { margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px 24px; }
+  .notes-section h3 { font-size: 15px; margin-bottom: 12px; }
+  .notes-section ul { padding-left: 20px; }
+  .notes-section li { font-size: 13px; color: var(--text-dim); margin-bottom: 6px; line-height: 1.5; }
+  .notes-section li strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Applied Epic — API Data Model Reference</h1>
+  <p>Comprehensive entity map across 20 OpenAPI specifications &middot; Generated Feb 2026</p>
+</div>
+
+<div class="legend-bar">
+  <span style="font-size:11px;font-weight:600;color:var(--text);">Operations:</span>
+  <div class="legend-item"><span class="legend-badge op-get">GET</span> Read</div>
+  <div class="legend-item"><span class="legend-badge op-post">POST</span> Create</div>
+  <div class="legend-item"><span class="legend-badge op-put">PUT</span> Update (full)</div>
+  <div class="legend-item"><span class="legend-badge op-patch">PATCH</span> Update (partial)</div>
+  <div class="legend-item"><span class="legend-badge op-delete">DEL</span> Delete</div>
+  <span style="margin-left:16px;font-size:11px;font-weight:600;color:var(--text);">Domains:</span>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--accent)"></span> Core / Org</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--green)"></span> CRM</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--orange)"></span> Policy</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--purple)"></span> Attachments</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--pink)"></span> Workflow</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--cyan)"></span> Submissions</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--red)"></span> Payments</div>
+  <div class="legend-item"><span class="legend-dot" style="background:var(--text-dim)"></span> System</div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('erd')">Entity Cards</div>
+  <div class="tab" onclick="switchTab('table')">Operations Matrix</div>
+  <div class="tab" onclick="switchTab('mermaid')">Relationship Diagram (Mermaid)</div>
+</div>
+
+<div class="content">
+
+<!-- === STATS === -->
+<div class="stats">
+  <div class="stat-card"><div class="stat-val" style="color:var(--text)">20</div><div class="stat-label">API Spec Files</div></div>
+  <div class="stat-card"><div class="stat-val" style="color:var(--accent)">8</div><div class="stat-label">Domain Areas</div></div>
+  <div class="stat-card"><div class="stat-val" style="color:var(--green)">29</div><div class="stat-label">Core Entities</div></div>
+  <div class="stat-card"><div class="stat-val" style="color:var(--orange)">60+</div><div class="stat-label">Endpoints</div></div>
+  <div class="stat-card"><div class="stat-val" style="color:var(--purple)">77</div><div class="stat-label">Schema Objects</div></div>
+</div>
+
+<!-- ======================= VIEW 1: ERD CARDS ======================= -->
+<div class="view active" id="view-erd">
+
+<!-- CORE / ORG -->
+<div class="domain-group domain-core">
+  <div class="domain-label">Core / Organization</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Account</span><span class="entity-api">account v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">type</span><span class="field-type">enum: BROKER, CLIENT, COMPANY, EMPLOYEE, FINANCE_COMPANY, OTHER_INTEREST, VENDOR</span></div>
+        <div class="field-row"><span class="field-name">lookupCode</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">name</span><span class="field-type">string</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Polymorphic parent — resolves to <span>Client</span>, <span>Company</span>, <span>Broker</span>, <span>Employee</span>, etc.</div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Organization</span><span class="entity-api">organization v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">type</span><span class="field-type">enum: AGENCY, BRANCH, DEPARTMENT, PROFIT_CENTER</span></div>
+        <div class="field-row"><span class="field-name">name</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">code</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">parentOrganization</span></span><span class="field-type">UUID → Organization</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">Hierarchy</div>
+        <div class="rel-item"><span>Agency</span> → <span>Branch</span> → <span>Department</span> → <span>Profit Center</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Employee</span><span class="entity-api">employee v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">name</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">lookupCode</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">department</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">jobTitle</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">commissionableProducer</span><span class="field-type">boolean</span></div>
+        <div class="field-row"><span class="field-name">active</span><span class="field-type">boolean</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">User</span><span class="entity-api">user v2</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">userCode</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">name</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">admin</span><span class="field-type">boolean</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">employee</span></span><span class="field-type">UUID → Employee</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">appliedIdentity</span></span><span class="field-type">UUID → Identity</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Embeds <span>Employee</span> and <span>AppliedIdentity</span> via ?embed param</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- CRM -->
+<div class="domain-group domain-crm">
+  <div class="domain-label">CRM — Clients &amp; Contacts</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Client</span><span class="entity-api">crm v1 + client v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span><span class="op-badge op-put">PUT</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">individualOrBusiness</span><span class="field-type">enum: INDIVIDUAL, BUSINESS</span></div>
+        <div class="field-row"><span class="field-name">name</span><span class="field-type">string (100)</span></div>
+        <div class="field-row"><span class="field-name">lookupCode</span><span class="field-type">string (10)</span></div>
+        <div class="field-row"><span class="field-name">type</span><span class="field-type">enum: PROSPECT, INSURED</span></div>
+        <div class="field-row"><span class="field-name">businessTypes</span><span class="field-type">array of enums</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">accountSource</span></span><span class="field-type">ref → AccountSource</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">organizations</span></span><span class="field-type">array → Agency/Branch</span></div>
+        <div class="field-row"><span class="field-name">address</span><span class="field-type">Address object</span></div>
+        <div class="field-row"><span class="field-name">billing</span><span class="field-type">Billing object</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">relationships</span></span><span class="field-type">array → RelatedAccounts</span></div>
+        <div class="field-row"><span class="field-name">servicingRoles</span><span class="field-type">array (readOnly)</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">Central Hub Entity</div>
+        <div class="rel-item">Parent of <span>Policy</span>, <span>Opportunity</span>, <span>Service</span>, <span>Activity</span>, <span>Attachment</span>, <span>MarketingSubmission</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Contact</span><span class="entity-api">crm v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">prefix / suffix</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">classifications</span><span class="field-type">array</span></div>
+        <div class="field-row"><span class="field-name">address</span><span class="field-type">Address object</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Belongs to <span>Client</span> (account)</div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Relationship</span><span class="entity-api">crm v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name">typeId</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">relatedAccount</span></span><span class="field-type">ref → Account</span></div>
+        <div class="field-row"><span class="field-name">role</span><span class="field-type">string</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Person / People</span><span class="entity-api">crm v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">name</span><span class="field-type">string</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- POLICY -->
+<div class="domain-group domain-policy">
+  <div class="domain-label">Policy &amp; Lines</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Policy</span><span class="entity-api">policy v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">policyNumber</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">client</span></span><span class="field-type">UUID → Client</span></div>
+        <div class="field-row"><span class="field-name">policyType</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">effectiveOn / expirationOn</span><span class="field-type">date</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">issuingCompany</span></span><span class="field-type">ref → Company</span></div>
+        <div class="field-row"><span class="field-name">premium</span><span class="field-type">Currency object</span></div>
+        <div class="field-row"><span class="field-name">lines</span><span class="field-type">array → PolicyLine</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Belongs to <span>Client</span> · Contains <span>PolicyLine</span> items · Issued by <span>Company</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">PolicyLine</span><span class="entity-api">policy v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">lineOfBusiness</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">effectiveOn / expirationOn</span><span class="field-type">date</span></div>
+        <div class="field-row"><span class="field-name">ratePlans</span><span class="field-type">array → RatePlan</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Child of <span>Policy</span> · Contains <span>RatePlan</span> items</div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Company</span><span class="entity-api">company v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span><span class="op-badge op-put">PUT</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID / int (PK)</span></div>
+        <div class="field-row"><span class="field-name">accountName</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">lookupCode</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">parentCompany</span></span><span class="field-type">ref → Company</span></div>
+        <div class="field-row"><span class="field-name">businessTypes (flags)</span><span class="field-type">booleans</span></div>
+        <div class="field-row"><span class="field-name">billingValue</span><span class="field-type">Billing object</span></div>
+        <div class="field-row"><span class="field-name">complianceIds</span><span class="field-type">array</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Self-referencing parent via <span>parentCompany</span> · Issues <span>Policies</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Broker</span><span class="entity-api">sdk v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span><span class="op-badge op-put">PUT</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">brokerID</span></span><span class="field-type">integer (PK)</span></div>
+        <div class="field-row"><span class="field-name">accountName</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">lookupCode</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">billingValue</span><span class="field-type">Billing object</span></div>
+        <div class="field-row"><span class="field-name">salesTeamItems</span><span class="field-type">array</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- WORKFLOW -->
+<div class="domain-group domain-workflow">
+  <div class="domain-label">Workflow &amp; Activities</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Activity</span><span class="entity-api">workflow v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">code</span><span class="field-type">object {id, code}</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">account</span></span><span class="field-type">ref → Account</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">owner</span></span><span class="field-type">ref → Employee / WorkGroup</span></div>
+        <div class="field-row"><span class="field-name">status</span><span class="field-type">enum: OPEN, CLOSED</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">association</span></span><span class="field-type">ref → Policy / Line</span></div>
+        <div class="field-row"><span class="field-name">followUp dates</span><span class="field-type">datetime range</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Owned by <span>Employee</span> or <span>WorkGroup</span> · Linked to <span>Client</span>, <span>Policy</span>, <span>Line</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">ActivityNote</span><span class="entity-api">workflow v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">content</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">accessLevel</span><span class="field-type">object {id, description}</span></div>
+        <div class="field-row"><span class="field-name">enteredBy</span><span class="field-type">UserAndDate</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Child of <span>Activity</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Opportunity</span><span class="entity-api">opportunity v1 + sdk v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span><span class="op-badge op-put">PUT</span><span class="op-badge op-delete">DEL</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID / int (PK)</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string (125)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">client</span></span><span class="field-type">UUID → Client</span></div>
+        <div class="field-row"><span class="field-name">targetedCloseBy</span><span class="field-type">date</span></div>
+        <div class="field-row"><span class="field-name">status</span><span class="field-type">Open / ClosedWon / ClosedLost</span></div>
+        <div class="field-row"><span class="field-name">businessTypeOption</span><span class="field-type">NewBusiness / Renewal</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Belongs to <span>Client</span> · Assigned to <span>Organization</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Service</span><span class="entity-api">service v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">contractNumber</span><span class="field-type">string (25)</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string (125)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">client</span></span><span class="field-type">UUID → Client</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">serviceCode</span></span><span class="field-type">UUID → ServiceCode</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ATTACHMENTS -->
+<div class="domain-group domain-attachments">
+  <div class="domain-label">Attachments &amp; Documents</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Attachment</span><span class="entity-api">attachment v2</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span><span class="op-badge op-put">PUT</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string (125)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">folder</span></span><span class="field-type">UUID → AttachmentFolder</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">account</span></span><span class="field-type">UUID → Account</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">accessLevel</span></span><span class="field-type">UUID → AccessLevel</span></div>
+        <div class="field-row"><span class="field-name">file</span><span class="field-type">object {name, ext, size, url, status}</span></div>
+        <div class="field-row"><span class="field-name">attachedTos</span><span class="field-type">array of polymorphic refs</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">Polymorphic attachedTos types</div>
+        <div class="rel-item"><span>ACCOUNT</span>, <span>ACTIVITY</span>, <span>CLAIM</span>, <span>POLICY</span>, <span>LINE</span>, <span>CERTIFICATE</span>, <span>EVIDENCE</span>, <span>CARRIER_SUBMISSION</span>, <span>SERVICE</span>, <span>MARKETING_SUBMISSION</span>, <span>OPPORTUNITY</span>, <span>QUOTE</span>, + more</div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">AttachmentFolder</span><span class="entity-api">attachmentFolder v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">name</span><span class="field-type">string (70)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">parentFolder</span></span><span class="field-type">UUID → AttachmentFolder (self)</span></div>
+        <div class="field-row"><span class="field-name">accountTypes</span><span class="field-type">array of enums</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">AttachmentAccessLevel</span><span class="entity-api">attachmentAccessLevel v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string (70)</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SUBMISSIONS -->
+<div class="domain-group domain-submissions">
+  <div class="domain-label">Marketing &amp; Carrier Submissions</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">MarketingSubmission</span><span class="entity-api">marketingSubmission v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">string (PK)</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string (125)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">client</span></span><span class="field-type">UUID → Client</span></div>
+        <div class="field-row"><span class="field-name">effectiveOn</span><span class="field-type">date</span></div>
+        <div class="field-row"><span class="field-name">typeOfBusiness</span><span class="field-type">enum</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">References</div>
+        <div class="rel-item">Belongs to <span>Client</span> · Parent of <span>CarrierSubmission</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">CarrierSubmission</span><span class="entity-api">carrierSubmission v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">id</span></span><span class="field-type">string (PK)</span></div>
+        <div class="field-row"><span class="field-name">description</span><span class="field-type">string (125)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">marketingSubmission</span></span><span class="field-type">string → MarketingSubmission</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">client</span></span><span class="field-type">UUID → Client</span></div>
+        <div class="field-row"><span class="field-name">status</span><span class="field-type">string</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- PAYMENTS -->
+<div class="domain-group domain-payments">
+  <div class="domain-label">Applied Pay — Payments</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">PaymentRequest</span><span class="entity-api">applied-pay v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-post">POST</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">paymentRequestId</span></span><span class="field-type">UUID (PK)</span></div>
+        <div class="field-row"><span class="field-name">amount</span><span class="field-type">integer (minor units)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">client</span></span><span class="field-type">UUID/lookupCode → Client</span></div>
+        <div class="field-row"><span class="field-name">invoices</span><span class="field-type">array of invoiceNumber</span></div>
+        <div class="field-row"><span class="field-name">mode</span><span class="field-type">allocate-on-account / allocate-invoices / no-writeback</span></div>
+        <div class="field-row"><span class="field-name">paymentMethods</span><span class="field-type">credit / ach / eft</span></div>
+        <div class="field-row"><span class="field-name">url (response)</span><span class="field-type">payment link</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">LockboxPayment</span><span class="entity-api">applied-pay v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-post">POST</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">lbxPaymentId</span></span><span class="field-type">string (PK)</span></div>
+        <div class="field-row"><span class="field-name">totalAmount</span><span class="field-type">integer (minor units)</span></div>
+        <div class="field-row"><span class="field-name">accountName</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">policyNumber</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">invoiceId</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">checkNumber</span><span class="field-type">string</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">LockboxSettlement / Return</span><span class="entity-api">applied-pay v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-post">POST</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="fk">lbxPaymentId</span></span><span class="field-type">string → LockboxPayment</span></div>
+        <div class="field-row"><span class="field-name">amount</span><span class="field-type">integer (minor units)</span></div>
+        <div class="field-row"><span class="field-name">settledDate / returnCode</span><span class="field-type">date / enum (31 codes)</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- FORMS -->
+<div class="domain-group domain-submissions">
+  <div class="domain-label">Indio PDC — Forms &amp; Submissions</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Form (Template)</span><span class="entity-api">indio-pdc v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">guid</span></span><span class="field-type">string (PK)</span></div>
+        <div class="field-row"><span class="field-name">label</span><span class="field-type">string</span></div>
+        <div class="field-row"><span class="field-name">formPages</span><span class="field-type">array → Page</span></div>
+        <div class="field-row"><span class="field-name">formBlocks</span><span class="field-type">array → Block</span></div>
+        <div class="field-row"><span class="field-name">formFields</span><span class="field-type">array → Field</span></div>
+        <div class="field-row"><span class="field-name">insuranceTypes</span><span class="field-type">array</span></div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">SubmissionForm</span><span class="entity-api">indio-pdc v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span><span class="op-badge op-post">POST</span><span class="op-badge op-delete">DEL</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name"><span class="field-pk">submissionform_pk</span></span><span class="field-type">integer (PK)</span></div>
+        <div class="field-row"><span class="field-name"><span class="fk">epic_client_guid</span></span><span class="field-type">UUID → Client</span></div>
+        <div class="field-row"><span class="field-name">responses</span><span class="field-type">array of response objects</span></div>
+        <div class="field-row"><span class="field-name">responseRows</span><span class="field-type">nested repeatable data</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SYSTEM -->
+<div class="domain-group domain-system">
+  <div class="domain-label">System / Utilities</div>
+  <div class="entity-grid">
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">ID Conversion</span><span class="entity-api">conversion v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-post">POST</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name">id</span><span class="field-type">UUID or integer</span></div>
+        <div class="field-row"><span class="field-name">type</span><span class="field-type">35+ entity types</span></div>
+        <div class="field-row"><span class="field-name">convert</span><span class="field-type">API_TO_SDK / SDK_TO_API</span></div>
+      </div>
+      <div class="relations-section">
+        <div class="rel-label">Purpose</div>
+        <div class="rel-item">Bridges <span>REST API (UUID)</span> ↔ <span>Legacy SDK (integer)</span> identifiers</div>
+      </div>
+    </div>
+
+    <div class="entity-card">
+      <div class="entity-card-header"><span class="entity-name">Lookup Tables</span><span class="entity-api">crm v1</span></div>
+      <div class="ops-badges"><span class="op-badge op-get">GET</span></div>
+      <div class="entity-fields">
+        <div class="field-row"><span class="field-name">AccountSources</span><span class="field-type">id + description</span></div>
+        <div class="field-row"><span class="field-name">RelationshipTypes</span><span class="field-type">id + description</span></div>
+        <div class="field-row"><span class="field-name">ContactPrefixes/Suffixes</span><span class="field-type">id + description</span></div>
+        <div class="field-row"><span class="field-name">ContactClassifications</span><span class="field-type">id + description</span></div>
+        <div class="field-row"><span class="field-name">SIC / NAICS Codes</span><span class="field-type">code + description</span></div>
+        <div class="field-row"><span class="field-name">AgencyDefinedCategories</span><span class="field-type">custom lookups</span></div>
+        <div class="field-row"><span class="field-name">AddressDescriptions</span><span class="field-type">id + description</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- NOTES -->
+<div class="notes-section">
+  <h3>Key Architectural Notes</h3>
+  <ul>
+    <li><strong>Dual ID Systems:</strong> The REST APIs use UUIDs; the legacy SDK uses integer IDs. The Conversion API bridges them. Both systems coexist — the SDK (Classic) API provides write access for entities the REST APIs only expose as read-only.</li>
+    <li><strong>Client is the Central Hub:</strong> Nearly every domain entity (Policy, Opportunity, Service, Activity, MarketingSubmission, Attachment, Payment) references a Client as its parent or context.</li>
+    <li><strong>Heavily Read-Biased:</strong> Of the ~60+ endpoints, the vast majority are GET-only. Full CRUD only exists for Opportunity (via SDK), Company (via SDK), Broker (via SDK), Attachment, Activity/Notes, SubmissionForm, and Payments.</li>
+    <li><strong>HAL+JSON Hypermedia:</strong> All REST APIs use the HAL standard with <code>_links</code>, <code>_embedded</code>, and <code>_warnings</code> envelopes. Pagination via <code>offset</code>/<code>limit</code> (max 500).</li>
+    <li><strong>OAuth 2.0 Client Credentials:</strong> Every API uses the client_credentials grant with fine-grained scopes (e.g., <code>epic/attachments:create</code> vs <code>epic/attachments:read</code>).</li>
+    <li><strong>Polymorphic Patterns:</strong> Account.type resolves to 7 different entity types. Attachment.attachedTos uses a type enum with 16+ values. Client.individualOrBusiness splits the schema.</li>
+    <li><strong>Applied Pay is Write-Only:</strong> The payment API only exposes POST endpoints — it's designed for inbound payment processing, not querying payment history.</li>
+  </ul>
+</div>
+
+</div><!-- /view-erd -->
+
+<!-- ======================= VIEW 2: OPERATIONS TABLE ======================= -->
+<div class="view" id="view-table">
+<div class="table-wrapper">
+<table>
+<thead>
+  <tr><th>Entity</th><th>API Source</th><th>GET (List)</th><th>GET (By ID)</th><th>POST</th><th>PUT</th><th>PATCH</th><th>DELETE</th><th>Key Constraints</th></tr>
+</thead>
+<tbody>
+  <tr><td><strong>Account</strong></td><td>account v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Polymorphic (7 types); read-only</td></tr>
+  <tr><td><strong>Organization</strong></td><td>organization v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Hierarchical (Agency→Branch→Dept→PC)</td></tr>
+  <tr><td><strong>Employee</strong></td><td>employee v1</td><td class="cross">—</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>By-ID only; no list endpoint</td></tr>
+  <tr><td><strong>User</strong></td><td>user v2</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Supports ?embed=employee,appliedIdentity</td></tr>
+  <tr><td><strong>Client</strong></td><td>crm v1 / client v1</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td>INDIVIDUAL or BUSINESS; max 500 per page</td></tr>
+  <tr><td><strong>Contact</strong></td><td>crm v1</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>List only; read-only</td></tr>
+  <tr><td><strong>Person</strong></td><td>crm v1</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>List only; read-only</td></tr>
+  <tr><td><strong>Policy</strong></td><td>policy v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Read-only; embeds lines and rate plans</td></tr>
+  <tr><td><strong>PolicyLine</strong></td><td>policy v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Nested under Policy; read-only</td></tr>
+  <tr><td><strong>Company</strong></td><td>company v1 / sdk v1</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td>Self-referencing parent; SDK uses int IDs</td></tr>
+  <tr><td><strong>Broker</strong></td><td>sdk v1</td><td class="check">✓</td><td class="cross">—</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td>SDK only; integer IDs</td></tr>
+  <tr><td><strong>Opportunity</strong></td><td>opportunity v1 / sdk v1</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="check">✓</td><td>Full CRUD via SDK; read-only via REST</td></tr>
+  <tr><td><strong>Service</strong></td><td>service v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Read-only; requires Epic ≥23.1.0</td></tr>
+  <tr><td><strong>Activity</strong></td><td>workflow v1</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Create non-system activities; can't update</td></tr>
+  <tr><td><strong>ActivityNote</strong></td><td>workflow v1</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Nested under Activity; append-only</td></tr>
+  <tr><td><strong>Attachment</strong></td><td>attachment v2</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td>File status: PENDING→OK/QUARANTINED</td></tr>
+  <tr><td><strong>AttachmentFolder</strong></td><td>attachmentFolder v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Self-referencing tree; read-only</td></tr>
+  <tr><td><strong>AttachmentAccessLevel</strong></td><td>accessLevel v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Lookup table; read-only</td></tr>
+  <tr><td><strong>MarketingSubmission</strong></td><td>marketingSubmission v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Read-only; filter by businessType</td></tr>
+  <tr><td><strong>CarrierSubmission</strong></td><td>carrierSubmission v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Read-only; child of MarketingSubmission</td></tr>
+  <tr><td><strong>Form (Template)</strong></td><td>indio-pdc v1</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Read-only; includes field definitions</td></tr>
+  <tr><td><strong>SubmissionForm</strong></td><td>indio-pdc v1</td><td class="cross">—</td><td class="check">✓</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="check">✓</td><td>Create + delete + bulk-save responses</td></tr>
+  <tr><td><strong>PaymentRequest</strong></td><td>applied-pay v1</td><td class="cross">—</td><td class="cross">—</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Write-only; generates payment link URL</td></tr>
+  <tr><td><strong>LockboxPayment</strong></td><td>applied-pay v1</td><td class="cross">—</td><td class="cross">—</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Write-only; amounts in minor currency units</td></tr>
+  <tr><td><strong>LockboxSettlement</strong></td><td>applied-pay v1</td><td class="cross">—</td><td class="cross">—</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Write-only; settlement confirmation</td></tr>
+  <tr><td><strong>LockboxReturn</strong></td><td>applied-pay v1</td><td class="cross">—</td><td class="cross">—</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Write-only; 31 return reason codes</td></tr>
+  <tr><td><strong>ID Conversion</strong></td><td>conversion v1</td><td class="cross">—</td><td class="cross">—</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>Bridges UUID ↔ integer IDs; 35+ types</td></tr>
+  <tr><td><strong>Lookup Tables</strong></td><td>crm v1</td><td class="check">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td>SIC/NAICS codes, prefixes, categories, etc.</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="notes-section" style="margin-top:24px">
+  <h3>Write Access Summary</h3>
+  <ul>
+    <li><strong>Full CRUD (Create + Read + Update + Delete):</strong> Opportunity (via SDK), SubmissionForm (via Indio PDC)</li>
+    <li><strong>Create + Read + Update (no Delete):</strong> Client, Company, Broker, Attachment</li>
+    <li><strong>Create + Read (no Update/Delete):</strong> Activity, ActivityNote</li>
+    <li><strong>Write-Only (POST only, no Read):</strong> PaymentRequest, LockboxPayment, LockboxSettlement, LockboxReturn, ID Conversion</li>
+    <li><strong>Read-Only:</strong> Account, Organization, Employee, User, Policy, PolicyLine, Service, Contact, Person, AttachmentFolder, AttachmentAccessLevel, MarketingSubmission, CarrierSubmission, Form, all Lookup Tables</li>
+  </ul>
+</div>
+
+</div><!-- /view-table -->
+
+<!-- ======================= VIEW 3: MERMAID ======================= -->
+<div class="view" id="view-mermaid">
+<div class="mermaid-view">erDiagram
+    %% ═══════════ CORE / ORG ═══════════
+    Account {
+        UUID id PK
+        enum type "BROKER|CLIENT|COMPANY|EMPLOYEE|FINANCE_CO|OTHER|VENDOR"
+        string lookupCode
+        string name
+    }
+    Organization {
+        UUID id PK
+        enum type "AGENCY|BRANCH|DEPARTMENT|PROFIT_CENTER"
+        string name
+        string code
+        UUID parentOrganization FK
+    }
+    Employee {
+        UUID id PK
+        string name
+        string lookupCode
+        string department
+        string jobTitle
+        boolean active
+    }
+    User {
+        UUID id PK
+        string userCode
+        string name
+        boolean admin
+        UUID employee FK
+        UUID appliedIdentity FK
+    }
+
+    %% ═══════════ CRM ═══════════
+    Client {
+        UUID id PK
+        enum individualOrBusiness "INDIVIDUAL|BUSINESS"
+        string name
+        string lookupCode
+        enum type "PROSPECT|INSURED"
+        array businessTypes
+        object address
+        object billing
+    }
+    Contact {
+        UUID id PK
+        string name
+        array classifications
+    }
+    Relationship {
+        string typeId
+        UUID relatedAccount FK
+        string role
+    }
+
+    %% ═══════════ POLICY ═══════════
+    Policy {
+        UUID id PK
+        string policyNumber
+        string description
+        UUID client FK
+        date effectiveOn
+        date expirationOn
+        object premium
+    }
+    PolicyLine {
+        UUID id PK
+        string lineOfBusiness
+        date effectiveOn
+        date expirationOn
+    }
+    Company {
+        UUID id PK
+        string accountName
+        string lookupCode
+        UUID parentCompany FK
+    }
+    Broker {
+        int brokerID PK
+        string accountName
+        string lookupCode
+    }
+
+    %% ═══════════ WORKFLOW ═══════════
+    Activity {
+        UUID id PK
+        string description
+        enum status "OPEN|CLOSED"
+        UUID account FK
+        UUID owner FK
+        UUID association FK
+    }
+    ActivityNote {
+        UUID id PK
+        string content
+        UUID accessLevel
+    }
+    Opportunity {
+        UUID id PK
+        string description
+        UUID client FK
+        date targetedCloseBy
+        enum status "Open|ClosedWon|ClosedLost"
+    }
+    Service {
+        UUID id PK
+        string contractNumber
+        string description
+        UUID client FK
+    }
+
+    %% ═══════════ ATTACHMENTS ═══════════
+    Attachment {
+        UUID id PK
+        string description
+        UUID folder FK
+        UUID account FK
+        UUID accessLevel FK
+        object file
+        array attachedTos
+    }
+    AttachmentFolder {
+        UUID id PK
+        string name
+        UUID parentFolder FK
+    }
+    AttachmentAccessLevel {
+        UUID id PK
+        string description
+    }
+
+    %% ═══════════ SUBMISSIONS ═══════════
+    MarketingSubmission {
+        string id PK
+        string description
+        UUID client FK
+        date effectiveOn
+    }
+    CarrierSubmission {
+        string id PK
+        string description
+        string marketingSubmission FK
+        UUID client FK
+    }
+
+    %% ═══════════ FORMS ═══════════
+    Form {
+        string guid PK
+        string label
+        array formPages
+        array formFields
+    }
+    SubmissionForm {
+        int submissionform_pk PK
+        UUID epic_client_guid FK
+        array responses
+    }
+
+    %% ═══════════ PAYMENTS ═══════════
+    PaymentRequest {
+        UUID paymentRequestId PK
+        int amount
+        UUID client FK
+        array invoices
+    }
+    LockboxPayment {
+        string lbxPaymentId PK
+        int totalAmount
+        string policyNumber
+        string invoiceId
+    }
+
+    %% ═══════════ RELATIONSHIPS ═══════════
+    Organization ||--o{ Organization : "parent → child hierarchy"
+    User ||--o| Employee : "references"
+    Client ||--o{ Policy : "has"
+    Client ||--o{ Opportunity : "has"
+    Client ||--o{ Service : "has"
+    Client ||--o{ Activity : "has"
+    Client ||--o{ MarketingSubmission : "has"
+    Client ||--o{ CarrierSubmission : "has"
+    Client ||--o{ Contact : "has"
+    Client ||--o{ Relationship : "has"
+    Client ||--o{ Attachment : "has"
+    Client }o--|| Organization : "belongs to"
+    Policy ||--|{ PolicyLine : "contains"
+    Policy }o--|| Company : "issued by"
+    Activity ||--o{ ActivityNote : "has"
+    Activity }o--o| Policy : "associated with"
+    Activity }o--o| Employee : "owned by"
+    MarketingSubmission ||--o{ CarrierSubmission : "parent of"
+    Attachment }o--|| AttachmentFolder : "in folder"
+    Attachment }o--o| AttachmentAccessLevel : "security level"
+    AttachmentFolder ||--o{ AttachmentFolder : "parent → child tree"
+    Company ||--o{ Company : "parent → subsidiary"
+    SubmissionForm }o--|| Client : "for client"
+    SubmissionForm }o--|| Form : "instance of"
+    PaymentRequest }o--o| Client : "for client"
+    LockboxPayment }o--o| Policy : "references"
+    Account ||--o| Client : "resolves to"
+    Account ||--o| Company : "resolves to"
+    Account ||--o| Broker : "resolves to"
+    Account ||--o| Employee : "resolves to"
+    Relationship }o--|| Account : "related to"</div>
+
+<p style="margin-top:12px;font-size:12px;color:var(--text-dim)">Copy the text above into <a href="https://mermaid.live" style="color:var(--accent)">mermaid.live</a> to render as an interactive ER diagram.</p>
+</div><!-- /view-mermaid -->
+
+</div><!-- /content -->
+
+<script>
+function switchTab(view) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
